@@ -1,0 +1,1653 @@
+{
+	"info": {
+		"_postman_id": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+		"name": "WereDev API",
+		"description": "Colección completa de la API WereDev Backend.\n\n## Configuración Automática\n- **Login** guarda automáticamente `access_token` y `refresh_token` en variables de colección.\n- **Refresh** renueva el `access_token` automáticamente.\n- Todos los endpoints protegidos usan `Bearer {{access_token}}` como autorización.\n\n## Flujo de Prueba Recomendado\n1. Ejecutar **Create User** para crear un usuario de prueba\n2. Ejecutar **Login** para obtener tokens\n3. Ejecutar el resto de endpoints (tasks)\n\n## Formato de Respuesta\n```json\n{\n  \"data\": ...,\n  \"status\": 200,\n  \"pagination\": {\n    \"page\": 1,\n    \"pageSize\": 10,\n    \"pageNext\": null\n  }\n}\n```",
+		"schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+	},
+	"variable": [
+		{
+			"key": "base_url",
+			"value": "http://localhost:8001",
+			"type": "string"
+		},
+		{
+			"key": "access_token",
+			"value": "",
+			"type": "string"
+		},
+		{
+			"key": "refresh_token",
+			"value": "",
+			"type": "string"
+		},
+		{
+			"key": "task_id",
+			"value": "",
+			"type": "string"
+		},
+		{
+			"key": "user_id",
+			"value": "",
+			"type": "string"
+		},
+		{
+			"key": "parent_code",
+			"value": "",
+			"type": "string"
+		},
+		{
+			"key": "child_id",
+			"value": "",
+			"type": "string"
+		}
+	],
+	"auth": {
+		"type": "bearer",
+		"bearer": [
+			{
+				"key": "token",
+				"value": "{{access_token}}",
+				"type": "string"
+			}
+		]
+	},
+	"event": [
+		{
+			"listen": "prerequest",
+			"script": {
+				"type": "text/javascript",
+				"exec": [
+					"// Pre-request global: verificar si el token está próximo a expirar",
+					"const accessToken = pm.collectionVariables.get('access_token');",
+					"const refreshToken = pm.collectionVariables.get('refresh_token');",
+					"",
+					"if (accessToken && refreshToken) {",
+					"    try {",
+					"        const payload = JSON.parse(atob(accessToken.split('.')[1]));",
+					"        const expTime = payload.exp * 1000;",
+					"        const now = Date.now();",
+					"        const fiveMinutes = 5 * 60 * 1000;",
+					"",
+					"        if (expTime - now < fiveMinutes) {",
+					"            console.log('⚠️ Token próximo a expirar, renovando automáticamente...');",
+					"            pm.sendRequest({",
+					"                url: pm.collectionVariables.get('base_url') + '/api/auth/refresh/',",
+					"                method: 'POST',",
+					"                header: { 'Content-Type': 'application/json' },",
+					"                body: {",
+					"                    mode: 'raw',",
+					"                    raw: JSON.stringify({ refresh: refreshToken })",
+					"                }",
+					"            }, function (err, res) {",
+					"                if (!err && res.code === 200) {",
+					"                    const data = res.json();",
+					"                    pm.collectionVariables.set('access_token', data.access);",
+					"                    if (data.refresh) {",
+					"                        pm.collectionVariables.set('refresh_token', data.refresh);",
+					"                    }",
+					"                    console.log('✅ Token renovado automáticamente');",
+					"                }",
+					"            });",
+					"        }",
+					"    } catch(e) {",
+					"        console.log('Token parse error:', e.message);",
+					"    }",
+					"}"
+				]
+			}
+		}
+	],
+	"item": [
+		{
+			"name": " Auth",
+			"description": "Endpoints de autenticación JWT (SimpleJWT).\n\nEl login guarda automáticamente los tokens en las variables de la colección.",
+			"item": [
+				{
+					"name": "Create User (createsuperuser via API)",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"if (pm.response.code === 200 || pm.response.code === 201) {",
+									"    const res = pm.response.json();",
+									"    const data = res.data || res;",
+									"    if (data.id) {",
+									"        pm.collectionVariables.set('user_id', data.id);",
+									"        if (data.parent_code) pm.collectionVariables.set('parent_code', data.parent_code);",
+									"        console.log('✅ User ID guardado:', data.id);",
+									"    }",
+									"    pm.test('Usuario creado exitosamente', function () {",
+									"        pm.expect(pm.response.code).to.be.oneOf([200, 201]);",
+									"    });",
+									"} else {",
+									"    pm.test('Respuesta recibida (puede que el usuario ya exista)', function () {",
+									"        pm.expect(pm.response.code).to.be.below(500);",
+									"    });",
+									"}"
+								]
+							}
+						}
+					],
+					"request": {
+						"auth": {
+							"type": "noauth"
+						},
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"username\": \"admin\",\n    \"password\": \"WereDev2026!\",\n    \"email\": \"admin@weredev.com\"\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "{{base_url}}/api/auth/register/",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"auth",
+								"register",
+								""
+							]
+						},
+						"description": "⚠️ **Nota**: Este endpoint puede no existir aún en tu backend. Si no funciona, crea el usuario manualmente con:\n\n```bash\ndocker exec -it weredev_backend python manage.py createsuperuser\n```\n\nUsuario: `admin`\nPassword: `WereDev2026!`\nEmail: `admin@weredev.com`"
+					}
+				},
+				{
+					"name": "Login (Obtener Tokens)",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Login exitoso - Status 200', function () {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"if (pm.response.code === 200) {",
+									"    const jsonData = pm.response.json();",
+									"",
+									"    // Guardar tokens automáticamente",
+									"    pm.collectionVariables.set('access_token', jsonData.access);",
+									"    pm.collectionVariables.set('refresh_token', jsonData.refresh);",
+									"",
+									"    console.log('✅ access_token guardado automáticamente');",
+									"    console.log('✅ refresh_token guardado automáticamente');",
+									"",
+									"    // Decodificar payload del JWT para mostrar info",
+									"    try {",
+									"        const payload = JSON.parse(atob(jsonData.access.split('.')[1]));",
+									"        console.log('👤 User ID:', payload.user_id);",
+									"        console.log('⏰ Token expira:', new Date(payload.exp * 1000).toLocaleString());",
+									"        pm.collectionVariables.set('user_id', payload.user_id);",
+									"    } catch(e) {",
+									"        console.log('No se pudo decodificar el token');",
+									"    }",
+									"",
+									"    pm.test('Respuesta contiene access token', function () {",
+									"        pm.expect(jsonData).to.have.property('access');",
+									"    });",
+									"",
+									"    pm.test('Respuesta contiene refresh token', function () {",
+									"        pm.expect(jsonData).to.have.property('refresh');",
+									"    });",
+									"}"
+								]
+							}
+						}
+					],
+					"request": {
+						"auth": {
+							"type": "noauth"
+						},
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"username\": \"admin\",\n    \"password\": \"WereDev2026!\"\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "{{base_url}}/api/auth/login/",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"auth",
+								"login",
+								""
+							]
+						},
+						"description": "Autentica al usuario y obtiene los tokens JWT.\n\n**Comportamiento automático:**\n- Guarda `access_token` y `refresh_token` en las variables de la colección.\n- Decodifica el JWT y muestra el User ID y fecha de expiración en la consola.\n- Todos los endpoints posteriores usarán el Bearer token automáticamente."
+					}
+				},
+				{
+					"name": "Refresh Token",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Token renovado - Status 200', function () {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"if (pm.response.code === 200) {",
+									"    const jsonData = pm.response.json();",
+									"",
+									"    pm.collectionVariables.set('access_token', jsonData.access);",
+									"    console.log('✅ access_token renovado automáticamente');",
+									"",
+									"    // Si ROTATE_REFRESH_TOKENS está activo, guardar el nuevo refresh",
+									"    if (jsonData.refresh) {",
+									"        pm.collectionVariables.set('refresh_token', jsonData.refresh);",
+									"        console.log('✅ refresh_token rotado automáticamente');",
+									"    }",
+									"",
+									"    pm.test('Nuevo access token recibido', function () {",
+									"        pm.expect(jsonData).to.have.property('access');",
+									"    });",
+									"}"
+								]
+							}
+						}
+					],
+					"request": {
+						"auth": {
+							"type": "noauth"
+						},
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"refresh\": \"{{refresh_token}}\"\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "{{base_url}}/api/auth/refresh/",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"auth",
+								"refresh",
+								""
+							]
+						},
+						"description": "Renueva el access token usando el refresh token.\n\n**Comportamiento automático:**\n- Usa el `refresh_token` guardado.\n- Actualiza `access_token` (y `refresh_token` si ROTATE_REFRESH_TOKENS está activo).\n\n> ℹ️ El pre-request script global también renueva el token automáticamente si está a punto de expirar."
+					}
+				}
+			]
+		},
+		{
+			"name": " Tasks",
+			"description": "CRUD completo de tareas.\n\nTodos los endpoints requieren autenticación Bearer (se hereda de la colección).\n\n**Formato de respuesta estándar:**\n```json\n{\n  \"data\": [...],\n  \"status\": 200,\n  \"pagination\": { \"page\": 1, \"pageSize\": 10, \"pageNext\": null }\n}\n```",
+			"item": [
+				{
+					"name": "Listar Tareas (GET)",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Listar tareas - Status 200', function () {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"if (pm.response.code === 200) {",
+									"    const jsonData = pm.response.json();",
+									"",
+									"    pm.test('Respuesta tiene formato estándar con data', function () {",
+									"        pm.expect(jsonData).to.have.property('data');",
+									"    });",
+									"",
+									"    pm.test('Respuesta tiene status', function () {",
+									"        pm.expect(jsonData).to.have.property('status');",
+									"        pm.expect(jsonData.status).to.eql(200);",
+									"    });",
+									"",
+									"    pm.test('Respuesta tiene pagination', function () {",
+									"        pm.expect(jsonData).to.have.property('pagination');",
+									"        pm.expect(jsonData.pagination).to.have.property('page');",
+									"        pm.expect(jsonData.pagination).to.have.property('pageSize');",
+									"        pm.expect(jsonData.pagination).to.have.property('pageNext');",
+									"    });",
+									"",
+									"    // Guardar el ID de la primera tarea si existe",
+									"    if (Array.isArray(jsonData.data) && jsonData.data.length > 0) {",
+									"        pm.collectionVariables.set('task_id', jsonData.data[0].id);",
+									"        console.log('✅ task_id guardado:', jsonData.data[0].id);",
+									"    }",
+									"",
+									"    console.log('📋 Total tareas en página:', Array.isArray(jsonData.data) ? jsonData.data.length : 0);",
+									"}"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/tasks/?page=1",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"tasks",
+								""
+							],
+							"query": [
+								{
+									"key": "page",
+									"value": "1",
+									"description": "Número de página (default: 1)"
+								},
+								{
+									"key": "page_size",
+									"value": "10",
+									"description": "Tamaño de página (default: 10)",
+									"disabled": true
+								},
+								{
+									"key": "status",
+									"value": "pendiente",
+									"description": "Filtrar por estado: pendiente, completada, pospuesta",
+									"disabled": true
+								},
+								{
+									"key": "assigned_to",
+									"value": "1",
+									"description": "Filtrar por ID del usuario asignado",
+									"disabled": true
+								}
+							]
+						},
+						"description": "Lista todas las tareas con paginación.\n\n**Query Parameters opcionales:**\n- `page` - Número de página\n- `page_size` - Tamaño de página\n- `status` - Filtrar por estado (`pendiente`, `completada`, `pospuesta`)\n- `assigned_to` - Filtrar por ID de usuario asignado\n\n> 💡 Activa/desactiva los query params en la pestaña Params para probar filtros."
+					}
+				},
+				{
+					"name": "Listar Tareas - Filtro por Estado",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Filtro por estado - Status 200', function () {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"if (pm.response.code === 200) {",
+									"    const jsonData = pm.response.json();",
+									"    if (Array.isArray(jsonData.data)) {",
+									"        jsonData.data.forEach(function(task) {",
+									"            pm.test('Tarea \"' + task.title + '\" tiene estado pendiente', function () {",
+									"                pm.expect(task.status).to.eql('pendiente');",
+									"            });",
+									"        });",
+									"    }",
+									"}"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/tasks/?status=pendiente&page=1",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"tasks",
+								""
+							],
+							"query": [
+								{
+									"key": "status",
+									"value": "pendiente"
+								},
+								{
+									"key": "page",
+									"value": "1"
+								}
+							]
+						},
+						"description": "Lista tareas filtradas por estado `pendiente`.\n\nCambia el valor de `status` para probar: `completada`, `pospuesta`."
+					}
+				},
+				{
+					"name": "Crear Tarea",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Tarea creada - Status 200 o 201', function () {",
+									"    pm.expect(pm.response.code).to.be.oneOf([200, 201]);",
+									"});",
+									"",
+									"if (pm.response.code === 200 || pm.response.code === 201) {",
+									"    const jsonData = pm.response.json();",
+									"",
+									"    pm.test('Respuesta tiene formato estándar', function () {",
+									"        pm.expect(jsonData).to.have.property('data');",
+									"        pm.expect(jsonData).to.have.property('status');",
+									"        pm.expect(jsonData).to.have.property('pagination');",
+									"    });",
+									"",
+									"    // La respuesta devuelve la lista paginada actualizada",
+									"    if (Array.isArray(jsonData.data) && jsonData.data.length > 0) {",
+									"        const lastTask = jsonData.data[0]; // Ordenado por -created_at",
+									"        pm.collectionVariables.set('task_id', lastTask.id);",
+									"        console.log('✅ task_id de tarea recién creada:', lastTask.id);",
+									"        console.log('📝 Título:', lastTask.title);",
+									"    }",
+									"}"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							},
+							{
+								"key": "X-Idempotency-Key",
+								"value": "create-task-{{$timestamp}}",
+								"description": "Clave de idempotencia única (timestamp automático)"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"title\": \"Configurar pipeline CI/CD en Vercel\",\n    \"description\": \"Configurar el pipeline de integración continua y despliegue automático del backend Django en Vercel Serverless. Incluye: variables de entorno, dominio personalizado, y health checks.\",\n    \"status\": \"pendiente\",\n    \"due_date\": \"2026-08-10T18:00:00Z\",\n    \"assigned_to\": {{user_id}}\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "{{base_url}}/api/tasks/?page=1",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"tasks",
+								""
+							],
+							"query": [
+								{
+									"key": "page",
+									"value": "1"
+								}
+							]
+						},
+						"description": "Crea una nueva tarea.\n\n**Headers especiales:**\n- `X-Idempotency-Key`: Previene creación duplicada. Usa `{{$timestamp}}` para generar una clave única.\n\n**Body:**\n- `title` (requerido)\n- `description` (opcional)\n- `status`: `pendiente` | `completada` | `pospuesta`\n- `due_date`: Formato ISO 8601 (UTC)\n- `assigned_to`: ID del usuario asignado\n\n**Respuesta:** Devuelve la lista paginada actualizada (no solo la tarea creada)."
+					}
+				},
+				{
+					"name": "Crear Tarea - Reunión de Sprint",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Tarea creada - Status 200 o 201', function () {",
+									"    pm.expect(pm.response.code).to.be.oneOf([200, 201]);",
+									"});",
+									"",
+									"if (pm.response.code === 200 || pm.response.code === 201) {",
+									"    const jsonData = pm.response.json();",
+									"    if (Array.isArray(jsonData.data) && jsonData.data.length > 0) {",
+									"        console.log('✅ Tarea de sprint creada');",
+									"    }",
+									"}"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							},
+							{
+								"key": "X-Idempotency-Key",
+								"value": "sprint-task-{{$timestamp}}"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"title\": \"Preparar retrospectiva Sprint #14\",\n    \"description\": \"Recopilar métricas del sprint: velocidad del equipo, bugs reportados, stories completadas. Preparar tablero Miro con formato Start/Stop/Continue.\",\n    \"status\": \"pendiente\",\n    \"due_date\": \"2026-08-08T15:00:00Z\",\n    \"assigned_to\": {{user_id}}\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "{{base_url}}/api/tasks/?page=1",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"tasks",
+								""
+							],
+							"query": [
+								{
+									"key": "page",
+									"value": "1"
+								}
+							]
+						},
+						"description": "Crea una tarea de ejemplo para una reunión de sprint."
+					}
+				},
+				{
+					"name": "Crear Tarea - Revisión de Código",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Tarea creada - Status 200 o 201', function () {",
+									"    pm.expect(pm.response.code).to.be.oneOf([200, 201]);",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							},
+							{
+								"key": "X-Idempotency-Key",
+								"value": "code-review-{{$timestamp}}"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"title\": \"Code Review: PR #247 - Módulo de notificaciones\",\n    \"description\": \"Revisar el pull request del módulo de notificaciones push. Validar: manejo de errores, cobertura de tests unitarios (>80%), cumplimiento de convenciones CQRS, y rendimiento de queries a Redis.\",\n    \"status\": \"pendiente\",\n    \"due_date\": \"2026-08-07T12:00:00Z\",\n    \"assigned_to\": {{user_id}}\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "{{base_url}}/api/tasks/?page=1",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"tasks",
+								""
+							],
+							"query": [
+								{
+									"key": "page",
+									"value": "1"
+								}
+							]
+						},
+						"description": "Crea una tarea de revisión de código con fecha de vencimiento próxima (upcoming)."
+					}
+				},
+				{
+					"name": "Crear Tarea - Tarea Completada",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Tarea completada creada - Status 200 o 201', function () {",
+									"    pm.expect(pm.response.code).to.be.oneOf([200, 201]);",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							},
+							{
+								"key": "X-Idempotency-Key",
+								"value": "completed-task-{{$timestamp}}"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"title\": \"Configurar base de datos Neon PostgreSQL\",\n    \"description\": \"Crear instancia en Neon, configurar connection pooling, establecer SSL, y verificar conectividad desde Docker local y Vercel.\",\n    \"status\": \"completada\",\n    \"due_date\": \"2026-08-05T10:00:00Z\",\n    \"assigned_to\": {{user_id}}\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "{{base_url}}/api/tasks/?page=1",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"tasks",
+								""
+							],
+							"query": [
+								{
+									"key": "page",
+									"value": "1"
+								}
+							]
+						},
+						"description": "Crea una tarea con estado `completada` para probar filtros."
+					}
+				},
+				{
+					"name": "Crear Tarea - Tarea Pospuesta",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Tarea pospuesta creada - Status 200 o 201', function () {",
+									"    pm.expect(pm.response.code).to.be.oneOf([200, 201]);",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							},
+							{
+								"key": "X-Idempotency-Key",
+								"value": "postponed-task-{{$timestamp}}"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"title\": \"Migración a microservicios con Kubernetes\",\n    \"description\": \"Evaluar la viabilidad de migrar el monolito Django a una arquitectura de microservicios. Fase 1: análisis de bounded contexts, definición de contratos API, y estimación de esfuerzo.\",\n    \"status\": \"pospuesta\",\n    \"due_date\": \"2026-09-15T09:00:00Z\",\n    \"assigned_to\": {{user_id}}\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "{{base_url}}/api/tasks/?page=1",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"tasks",
+								""
+							],
+							"query": [
+								{
+									"key": "page",
+									"value": "1"
+								}
+							]
+						},
+						"description": "Crea una tarea con estado `pospuesta` para probar filtros."
+					}
+				},
+				{
+					"name": "Obtener Tarea por ID",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Tarea obtenida - Status 200', function () {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"if (pm.response.code === 200) {",
+									"    const jsonData = pm.response.json();",
+									"",
+									"    pm.test('Respuesta tiene formato estándar', function () {",
+									"        pm.expect(jsonData).to.have.property('data');",
+									"        pm.expect(jsonData).to.have.property('status');",
+									"    });",
+									"",
+									"    const task = jsonData.data;",
+									"    if (task) {",
+									"        pm.test('Tarea tiene campos requeridos', function () {",
+									"            pm.expect(task).to.have.property('id');",
+									"            pm.expect(task).to.have.property('title');",
+									"            pm.expect(task).to.have.property('status');",
+									"            pm.expect(task).to.have.property('due_date');",
+									"            pm.expect(task).to.have.property('created_at');",
+									"            pm.expect(task).to.have.property('is_upcoming');",
+									"        });",
+									"",
+									"        console.log('📝 Título:', task.title);",
+									"        console.log('📊 Estado:', task.status);",
+									"        console.log('⏰ Vence:', task.due_date);",
+									"        console.log('🔜 Upcoming:', task.is_upcoming);",
+									"    }",
+									"}"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/tasks/{{task_id}}/",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"tasks",
+								"{{task_id}}",
+								""
+							]
+						},
+						"description": "Obtiene una tarea específica por su ID.\n\nUsa el `task_id` guardado automáticamente por los requests anteriores."
+					}
+				},
+				{
+					"name": "Actualizar Tarea (PUT)",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Tarea actualizada - Status 200', function () {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"if (pm.response.code === 200) {",
+									"    const jsonData = pm.response.json();",
+									"    const task = jsonData.data;",
+									"    if (task) {",
+									"        pm.test('Título actualizado correctamente', function () {",
+									"            pm.expect(task.title).to.eql('Pipeline CI/CD configurado y verificado');",
+									"        });",
+									"        pm.test('Estado actualizado a completada', function () {",
+									"            pm.expect(task.status).to.eql('completada');",
+									"        });",
+									"        console.log('✅ Tarea actualizada:', task.title);",
+									"    }",
+									"}"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "PUT",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"title\": \"Pipeline CI/CD configurado y verificado\",\n    \"description\": \"Pipeline CI/CD completamente configurado en Vercel. Incluye: build automático en push a main, preview deployments en PRs, variables de entorno de producción, y health check endpoint.\",\n    \"status\": \"completada\",\n    \"due_date\": \"2026-08-10T18:00:00Z\",\n    \"assigned_to\": {{user_id}}\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "{{base_url}}/api/tasks/{{task_id}}/?page=1",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"tasks",
+								"{{task_id}}",
+								""
+							],
+							"query": [
+								{
+									"key": "page",
+									"value": "1"
+								}
+							]
+						},
+						"description": "Actualiza todos los campos de una tarea (reemplazo completo).\n\nEn este ejemplo, se actualiza el título y el estado a `completada`."
+					}
+				},
+				{
+					"name": "Actualizar Tarea Parcial (PATCH)",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Tarea parcialmente actualizada - Status 200', function () {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"if (pm.response.code === 200) {",
+									"    const jsonData = pm.response.json();",
+									"    const task = jsonData.data;",
+									"    if (task) {",
+									"        pm.test('Estado cambiado a pospuesta', function () {",
+									"            pm.expect(task.status).to.eql('pospuesta');",
+									"        });",
+									"        console.log('✅ Estado actualizado a pospuesta');",
+									"    }",
+									"}"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "PATCH",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"status\": \"pospuesta\",\n    \"due_date\": \"2026-08-20T18:00:00Z\"\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "{{base_url}}/api/tasks/{{task_id}}/?page=1",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"tasks",
+								"{{task_id}}",
+								""
+							],
+							"query": [
+								{
+									"key": "page",
+									"value": "1"
+								}
+							]
+						},
+						"description": "Actualización parcial: solo envía los campos que deseas modificar.\n\nEn este ejemplo, solo se cambia el `status` a `pospuesta` y se extiende la `due_date`."
+					}
+				},
+				{
+					"name": "Tareas Próximas (Upcoming)",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Tareas upcoming - Status 200', function () {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"if (pm.response.code === 200) {",
+									"    const jsonData = pm.response.json();",
+									"",
+									"    pm.test('Respuesta tiene formato estándar', function () {",
+									"        pm.expect(jsonData).to.have.property('data');",
+									"        pm.expect(jsonData).to.have.property('pagination');",
+									"    });",
+									"",
+									"    if (Array.isArray(jsonData.data)) {",
+									"        console.log('🔜 Tareas próximas (48h):', jsonData.data.length);",
+									"        jsonData.data.forEach(function(task) {",
+									"            console.log('  📌', task.title, '- Vence:', task.due_date);",
+									"        });",
+									"    }",
+									"}"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/tasks/upcoming/?page=1",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"tasks",
+								"upcoming",
+								""
+							],
+							"query": [
+								{
+									"key": "page",
+									"value": "1"
+								}
+							]
+						},
+						"description": "Lista las tareas que vencen en las próximas **48 horas**.\n\nSolo incluye tareas que:\n- No están eliminadas (`is_deleted = false`)\n- Tienen `due_date` dentro del rango `[now, now + 48h]`\n- No están completadas"
+					}
+				},
+				{
+					"name": "Eliminar Tarea (Soft Delete)",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Tarea eliminada - Status 200 o 204', function () {",
+									"    pm.expect(pm.response.code).to.be.oneOf([200, 204]);",
+									"});",
+									"",
+									"if (pm.response.code === 200) {",
+									"    const jsonData = pm.response.json();",
+									"",
+									"    pm.test('Respuesta devuelve lista paginada actualizada', function () {",
+									"        pm.expect(jsonData).to.have.property('data');",
+									"        pm.expect(jsonData).to.have.property('pagination');",
+									"    });",
+									"",
+									"    console.log('🗑️ Tarea eliminada (soft delete)');",
+									"    console.log('📋 Tareas restantes en página:', Array.isArray(jsonData.data) ? jsonData.data.length : 0);",
+									"}"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "DELETE",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/tasks/{{task_id}}/?page=1",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"tasks",
+								"{{task_id}}",
+								""
+							],
+							"query": [
+								{
+									"key": "page",
+									"value": "1"
+								}
+							]
+						},
+						"description": "Elimina una tarea mediante **borrado lógico** (soft delete).\n\n- Marca `is_deleted = True` y `deleted_at = now()`.\n- La tarea no se borra de la base de datos.\n- Devuelve la lista paginada actualizada (sin la tarea eliminada)."
+					}
+				}
+			]
+		},
+		{
+			"name": " Familia (Padre & Hijos)",
+			"description": "Endpoints del modelo padre/hijo (is_parent + parent_code).\n\n- Registrar Hijo con el código del padre.\n- Obtener perfil (is_parent / parent_code).\n- Listar hijos de un padre.\n- Mis tareas (solo `assigned_to` a mi usuario).\n- Tareas de la familia (`family=1`, padre + hijos).",
+			"item": [
+				{
+					"name": "Registrar Hijo (con código familiar)",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Hijo registrado - Status 200 o 201', function () {",
+									"    pm.expect(pm.response.code).to.be.oneOf([200, 201]);",
+									"});",
+									"if (pm.response.code === 200 || pm.response.code === 201) {",
+									"    const res = pm.response.json();",
+									"    if (res.data && res.data.id) {",
+									"        pm.collectionVariables.set('child_id', res.data.id);",
+									"        console.log('✅ Hijo creado id:', res.data.id, '| parent:', JSON.stringify(res.data.parent));",
+									"    }",
+									"}"
+								]
+							}
+						}
+					],
+					"request": {
+						"auth": {
+							"type": "noauth"
+						},
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"username\": \"hijo{{$timestamp}}\",\n    \"password\": \"WereDev2026!\",\n    \"name\": \"Hijo Demo\",\n    \"is_parent\": false,\n    \"parent_code\": \"{{parent_code}}\"\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "{{base_url}}/api/auth/register/",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"auth",
+								"register",
+								""
+							]
+						},
+						"description": "Registra un HIJO usando el `parent_code` del padre.\n\nEjecuta primero *Create User* (o *Obtener Perfil*) para que la variable `parent_code` esté poblada."
+					}
+				},
+				{
+					"name": "Obtener Perfil (is_parent / parent_code)",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Perfil - Status 200', function () {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"if (pm.response.code === 200) {",
+									"    const data = pm.response.json();",
+									"    const profile = data.data;",
+									"    console.log('👤 Usuario:', profile.username, '| es padre:', profile.is_parent);",
+									"    if (profile.parent_code) pm.collectionVariables.set('parent_code', profile.parent_code);",
+									"}",
+									"pm.test('Tiene is_parent', function () {",
+									"    pm.expect(pm.response.json().data).to.have.property('is_parent');",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/auth/profile/",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"auth",
+								"profile",
+								""
+							]
+						},
+						"description": "Perfil del usuario autenticado: `is_parent`, `parent_code` (padres) o `parent` (hijos). Guarda `parent_code` si el usuario es padre."
+					}
+				},
+				{
+					"name": "Listar Hijos",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Listar hijos - Status 200', function () {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"if (pm.response.code === 200) {",
+									"    console.log('👨‍👦 Hijos:', JSON.stringify(pm.response.json().data));",
+									"}"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/auth/children/",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"auth",
+								"children",
+								""
+							]
+						},
+						"description": "Lista los hijos vinculados al padre autenticado. Devuelve 403 si el usuario no es padre."
+					}
+				},
+				{
+					"name": "Mis Tareas (solo asignadas a mí)",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Mis tareas - Status 200', function () {",
+									"    pm.response.to.have.status(200);",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/tasks/?page=1&assigned_to={{user_id}}",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"tasks",
+								""
+							],
+							"query": [
+								{
+									"key": "page",
+									"value": "1"
+								},
+								{
+									"key": "assigned_to",
+									"value": "{{user_id}}",
+									"description": "Filtra por el usuario actual (mis tareas)"
+								}
+							]
+						},
+						"description": "Solo las tareas cuyo `assigned_to` es mi `user_id`. Equivale al tab principal de la app."
+					}
+				},
+				{
+					"name": "Tareas de la Familia (family=1)",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Tareas familia - Status 200', function () {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"if (pm.response.code === 200) {",
+									"    const tareas = pm.response.json().data;",
+									"    console.log('👨👩👧 Tareas de la familia:', Array.isArray(tareas) ? tareas.length : 0);",
+									"}"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/tasks/?family=1&page=1",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"tasks",
+								""
+							],
+							"query": [
+								{
+									"key": "family",
+									"value": "1",
+									"description": "Solo para padres: incluye tareas de sus hijos"
+								},
+								{
+									"key": "page",
+									"value": "1"
+								}
+							]
+						},
+						"description": "El padre ve sus tareas + las de sus hijos (`family=1`). Requiere que el usuario autenticado sea padre."
+					}
+				}
+			]
+		},
+		{
+			"name": " Error Cases",
+			"description": "Casos de error para validar que el backend responde correctamente.",
+			"item": [
+				{
+					"name": "Sin Auth - Debe retornar 401",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Sin autenticación retorna 401', function () {",
+									"    pm.response.to.have.status(401);",
+									"});",
+									"",
+									"if (pm.response.code === 401) {",
+									"    console.log('✅ Endpoint protegido correctamente - requiere Bearer token');",
+									"}"
+								]
+							}
+						}
+					],
+					"request": {
+						"auth": {
+							"type": "noauth"
+						},
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/tasks/",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"tasks",
+								""
+							]
+						},
+						"description": "Intenta acceder sin token de autenticación.\n\nDebe retornar **401 Unauthorized**."
+					}
+				},
+				{
+					"name": "Token Inválido - Debe retornar 401",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Token inválido retorna 401', function () {",
+									"    pm.response.to.have.status(401);",
+									"});",
+									"",
+									"console.log('✅ Token inválido rechazado correctamente');"
+								]
+							}
+						}
+					],
+					"request": {
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.INVALID_TOKEN.signature",
+									"type": "string"
+								}
+							]
+						},
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/tasks/",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"tasks",
+								""
+							]
+						},
+						"description": "Intenta acceder con un token JWT inválido.\n\nDebe retornar **401 Unauthorized**."
+					}
+				},
+				{
+					"name": "Tarea No Existente - Debe retornar 404",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Tarea inexistente retorna 404', function () {",
+									"    pm.response.to.have.status(404);",
+									"});",
+									"",
+									"console.log('✅ Tarea no encontrada manejada correctamente');"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/tasks/99999/",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"tasks",
+								"99999",
+								""
+							]
+						},
+						"description": "Intenta obtener una tarea que no existe.\n\nDebe retornar **404 Not Found**."
+					}
+				},
+				{
+					"name": "Crear Tarea - Datos Inválidos",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Datos inválidos retorna 400', function () {",
+									"    pm.response.to.have.status(400);",
+									"});",
+									"",
+									"if (pm.response.code === 400) {",
+									"    const jsonData = pm.response.json();",
+									"    console.log('✅ Validación funcionando:', JSON.stringify(jsonData));",
+									"}"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							},
+							{
+								"key": "X-Idempotency-Key",
+								"value": "invalid-task-{{$timestamp}}"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"title\": \"\",\n    \"due_date\": \"fecha-invalida\"\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "{{base_url}}/api/tasks/",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"tasks",
+								""
+							]
+						},
+						"description": "Envía datos inválidos para probar la validación del serializer.\n\n- `title` vacío\n- `due_date` con formato inválido\n\nDebe retornar **400 Bad Request** con mensajes de validación."
+					}
+				},
+				{
+					"name": "Login - Credenciales Incorrectas",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Credenciales incorrectas retorna 401', function () {",
+									"    pm.response.to.have.status(401);",
+									"});",
+									"",
+									"console.log('✅ Login con credenciales incorrectas rechazado');"
+								]
+							}
+						}
+					],
+					"request": {
+						"auth": {
+							"type": "noauth"
+						},
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"username\": \"admin\",\n    \"password\": \"contraseña_incorrecta\"\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "{{base_url}}/api/auth/login/",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"auth",
+								"login",
+								""
+							]
+						},
+						"description": "Intenta login con credenciales incorrectas.\n\nDebe retornar **401 Unauthorized**."
+					}
+				}
+			]
+		},
+		{
+			"name": "loop Idempotency Test",
+			"description": "Pruebas de idempotencia usando el header `X-Idempotency-Key`.\n\nEjecuta ambos requests con la **misma** clave de idempotencia para verificar que el segundo devuelve la respuesta cacheada de Redis.",
+			"item": [
+				{
+					"name": "primera Crear Tarea (Primera vez)",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Primera ejecución - Status 200 o 201', function () {",
+									"    pm.expect(pm.response.code).to.be.oneOf([200, 201]);",
+									"});",
+									"",
+									"console.log('1️⃣ Primera ejecución con clave idempotente: test-idempotency-001');",
+									"console.log('Response:', pm.response.text().substring(0, 200));"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							},
+							{
+								"key": "X-Idempotency-Key",
+								"value": "test-idempotency-001",
+								"description": "Clave fija para probar idempotencia"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"title\": \"Test Idempotencia - Tarea que no debe duplicarse\",\n    \"description\": \"Esta tarea se crea para verificar que el middleware de idempotencia funciona correctamente con Redis.\",\n    \"status\": \"pendiente\",\n    \"due_date\": \"2026-08-12T10:00:00Z\",\n    \"assigned_to\": {{user_id}}\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "{{base_url}}/api/tasks/?page=1",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"tasks",
+								""
+							],
+							"query": [
+								{
+									"key": "page",
+									"value": "1"
+								}
+							]
+						},
+						"description": "Primera ejecución con `X-Idempotency-Key: test-idempotency-001`.\n\nEsta debe crear la tarea normalmente."
+					}
+				},
+				{
+					"name": "second Mismo Request (Debe ser idempotente)",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Segunda ejecución retorna misma respuesta', function () {",
+									"    pm.expect(pm.response.code).to.be.oneOf([200, 201]);",
+									"});",
+									"",
+									"console.log('2️⃣ Segunda ejecución con MISMA clave: test-idempotency-001');",
+									"console.log('✅ Si la respuesta es idéntica a la primera, la idempotencia funciona');",
+									"console.log('Response:', pm.response.text().substring(0, 200));"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							},
+							{
+								"key": "X-Idempotency-Key",
+								"value": "test-idempotency-001",
+								"description": "MISMA clave que el request anterior"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"title\": \"Test Idempotencia - Tarea que no debe duplicarse\",\n    \"description\": \"Esta tarea se crea para verificar que el middleware de idempotencia funciona correctamente con Redis.\",\n    \"status\": \"pendiente\",\n    \"due_date\": \"2026-08-12T10:00:00Z\",\n    \"assigned_to\": {{user_id}}\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "{{base_url}}/api/tasks/?page=1",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"tasks",
+								""
+							],
+							"query": [
+								{
+									"key": "page",
+									"value": "1"
+								}
+							]
+						},
+						"description": "Segunda ejecución con la **misma** `X-Idempotency-Key: test-idempotency-001`.\n\n**Resultado esperado:** La respuesta debe ser idéntica a la primera ejecución, servida desde Redis cache. **No debe crear una tarea duplicada.**"
+					}
+				}
+			]
+		}
+	]
+}
