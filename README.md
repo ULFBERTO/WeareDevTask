@@ -109,6 +109,18 @@ El proyecto está configurado para firmar release con `abb/weredev-release.keyst
 abb/WeareDevTask-release.apk
 ```
 
+Para Google Play se debe generar el Android App Bundle:
+
+```powershell
+.\android\gradlew.bat -p android bundleRelease
+```
+
+El bundle se genera en `mobileWeareDev/android/app/build/outputs/bundle/release/app-release.aab` y el artefacto entregable queda en:
+
+```text
+abb/WeareDevTask-release.aab
+```
+
 Para instalarlo en un dispositivo autorizado:
 
 ```powershell

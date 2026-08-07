@@ -102,6 +102,11 @@ export class TasksPage implements OnInit {
     this.reload();
   }
 
+  async deleteTask(event: Event, task: Task) {
+    event.stopPropagation();
+    await this.onDelete(task);
+  }
+
   async onDelete(task: Task) {
     const alert = await this.alertCtrl.create({
       header: 'Eliminar tarea',
