@@ -1,0 +1,55 @@
+<ion-page>
+  <ion-header>
+    <ion-toolbar><ion-title>Perfil</ion-title></ion-toolbar>
+  </ion-header>
+  <ion-content class="ion-padding">
+    <div *ngIf="profile" class="ion-text-center ion-margin-bottom">
+      <ion-avatar style="margin: 0 auto; width: 100px; height: 100px;">
+        <img src="https://i.pravatar.cc/120?u={{ profile.username }}" alt="avatar">
+      </ion-avatar>
+    </div>
+
+    <ion-list *ngIf="profile">
+      <ion-item>
+        <ion-label>Usuario</ion-label>
+        <ion-text slot="end">{{ profile.username }}</ion-text>
+      </ion-item>
+      <ion-item>
+        <ion-label>Nombre</ion-label>
+        <ion-text slot="end">{{ profile.name || '—' }}</ion-text>
+      </ion-item>
+      <ion-item>
+        <ion-label>Email</ion-label>
+        <ion-text slot="end">{{ profile.email }}</ion-text>
+      </ion-item>
+      <ion-item>
+        <ion-label>Rol</ion-label>
+        <ion-text slot="end">{{ profile.is_parent ? 'Administrador' : 'Empleado' }}</ion-text>
+      </ion-item>
+
+      <!-- Administrador: mostrar el código para compartir -->
+      <ion-item *ngIf="profile.is_parent">
+        <ion-label>Código familiar</ion-label>
+        <ion-text slot="end" class="ion-margin-end">{{ profile.parent_code }}</ion-text>
+        <ion-button slot="end" fill="outline" size="small" (click)="copyCode()">Copiar</ion-button>
+      </ion-item>
+
+      <div *ngIf="profile.is_parent" class="ion-padding-top">
+        <ion-button expand="block" fill="outline" (click)="showQR()">
+          Mostrar QR
+        </ion-button>
+        <canvas id="qr-canvas" style="display:block; margin: 16px auto; background:#fff; border-radius: 8px;"></canvas>
+      </div>
+
+      <!-- Empleado: mostrar a quién pertenece -->
+      <ion-item *ngIf="!profile.is_parent">
+        <ion-label>Familia de</ion-label>
+        <ion-text slot="end">{{ profile.parent?.username || '—' }}</ion-text>
+      </ion-item>
+    </ion-list>
+
+    <div class="ion-padding-top">
+      <ion-button expand="block" color="danger" (click)="logout()">Cerrar sesión</ion-button>
+    </div>
+  </ion-content>
+</ion-page>

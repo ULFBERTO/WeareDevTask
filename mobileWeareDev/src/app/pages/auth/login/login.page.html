@@ -1,0 +1,24 @@
+<ion-page>
+  <ion-header>
+    <ion-toolbar>
+      <ion-title>Iniciar sesión</ion-title>
+    </ion-toolbar>
+  </ion-header>
+
+  <ion-content class="ion-padding">
+    <ion-item>
+      <ion-label position="floating">Usuario</ion-label>
+      <ion-input [(ngModel)]="form.username"></ion-input>
+    </ion-item>
+
+    <ion-item>
+      <ion-label position="floating">Contraseña</ion-label>
+      <ion-input type="password" [(ngModel)]="form.password"></ion-input>
+    </ion-item>
+
+    <ion-button expand="block" (click)="onLogin()">Iniciar sesión</ion-button>
+
+    <ion-button expand="block" fill="clear" routerLink="/auth/register">Crear cuenta</ion-button>
+    <ion-button expand="block" fill="clear" routerLink="/auth/register-child">Registrarme con código familiar</ion-button>
+  </ion-content>
+</ion-page>

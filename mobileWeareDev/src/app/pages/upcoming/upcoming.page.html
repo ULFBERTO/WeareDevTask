@@ -1,0 +1,17 @@
+<ion-page>
+  <ion-header>
+    <ion-toolbar><ion-title>Próximas a vencer</ion-title></ion-toolbar>
+  </ion-header>
+  <ion-content>
+    <ion-list>
+      <ion-item *ngFor="let t of tasks">
+        <ion-label>
+          <h2>{{ t.title }}</h2>
+          <p>Vence: {{ t.due_date | date: 'dd/MM/yyyy HH:mm' }}</p>
+        </ion-label>
+        <ion-badge slot="end" color="danger">{{ t.status }}</ion-badge>
+      </ion-item>
+    </ion-list>
+    <ion-text *ngIf="!tasks.length" class="ion-padding">Sin tareas próximas a vencer</ion-text>
+  </ion-content>
+</ion-page>
