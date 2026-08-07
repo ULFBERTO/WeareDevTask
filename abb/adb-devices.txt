@@ -1,0 +1,6 @@
+Comando ejecutado:
+adb devices
+
+Salida:
+List of devices attached
+ZY22LW2NSN	device

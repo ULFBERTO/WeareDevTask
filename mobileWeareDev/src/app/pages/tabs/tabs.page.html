@@ -1,20 +1,20 @@
-<ion-tabs>
-  <ion-router-outlet></ion-router-outlet>
+<div class="tab-shell">
+  <div class="tab-router">
+    <router-outlet></router-outlet>
+  </div>
 
-  <ion-tab-bar slot="bottom">
-    <ion-tab-button tab="tasks" routerLink="/app/tasks">
-      <ion-icon name="list"></ion-icon>
-      <ion-label>Tareas</ion-label>
-    </ion-tab-button>
-
-    <ion-tab-button tab="upcoming" routerLink="/app/upcoming">
-      <ion-icon name="time"></ion-icon>
-      <ion-label>Próximas</ion-label>
-    </ion-tab-button>
-
-    <ion-tab-button tab="profile" routerLink="/app/profile">
-      <ion-icon name="person"></ion-icon>
-      <ion-label>Perfil</ion-label>
-    </ion-tab-button>
-  </ion-tab-bar>
-</ion-tabs>
+  <div class="tab-bar">
+    <a class="tab-btn" routerLink="/app/tasks" routerLinkActive="tab-btn-active">
+      <span class="tab-icon"><ion-icon name="list"></ion-icon></span>
+      <span class="tab-label">Tareas</span>
+    </a>
+    <a class="tab-btn" routerLink="/app/upcoming" routerLinkActive="tab-btn-active">
+      <span class="tab-icon"><ion-icon name="time"></ion-icon></span>
+      <span class="tab-label">Próximas</span>
+    </a>
+    <a class="tab-btn" routerLink="/app/profile" routerLinkActive="tab-btn-active">
+      <span class="tab-icon"><ion-icon name="person"></ion-icon></span>
+      <span class="tab-label">Perfil</span>
+    </a>
+  </div>
+</div>

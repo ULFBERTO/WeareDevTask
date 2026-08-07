@@ -1,0 +1,58 @@
+:host {
+  display: block;
+  height: 100%;
+}
+
+.tab-shell {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.tab-router {
+  flex: 1;
+  min-height: 0;
+  position: relative;
+  overflow: hidden;
+}
+
+.tab-bar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-around;
+  height: 56px;
+  background: var(--ion-toolbar-background, var(--ion-background-color, #ffffff));
+  border-top: 1px solid rgba(0, 0, 0, 0.08);
+  padding-bottom: env(safe-area-inset-bottom);
+  z-index: 10;
+}
+
+.tab-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  flex: 1;
+  height: 100%;
+  color: var(--ion-tab-bar-color, var(--ion-color-step-600, #666666));
+  text-decoration: none;
+  cursor: pointer;
+  user-select: none;
+}
+
+.tab-btn .tab-icon {
+  font-size: 24px;
+  line-height: 24px;
+  height: 24px;
+}
+
+.tab-btn .tab-label {
+  font-size: 11px;
+  margin-top: 2px;
+  line-height: 14px;
+}
+
+.tab-btn.tab-btn-active {
+  color: var(--ion-tab-bar-color-selected, var(--ion-color-primary, #409cff));
+}
